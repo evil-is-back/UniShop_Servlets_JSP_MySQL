@@ -1,21 +1,23 @@
 
 package tn.unishop.web;
 
-import jakarta.servlet.ServletException;
-import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.*;
-
-import tn.unishop.dao.CommandeDAO;
-import tn.unishop.dao.ProduitDAO;
-
 import java.io.IOException;
 import java.sql.SQLException;
+
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import tn.unishop.model.Produit;
+import tn.unishop.service.CommandeService;
+import tn.unishop.service.ProduitService;
 
 @WebServlet("/commande")
 public class CommandeServlet extends HttpServlet {
 
-    private final ProduitDAO produitDAO = new ProduitDAO();
-    private final CommandeDAO commandeDAO = new CommandeDAO();
+    private final ProduitService produitService = new ProduitService();
+    private final CommandeService commandeService = new CommandeService();
 
     @Override
     protected void doGet(HttpServletRequest request,
@@ -25,9 +27,11 @@ public class CommandeServlet extends HttpServlet {
         try {
             int id = Integer.parseInt(request.getParameter("id"));
 
-            var produit = produitDAO.trouverParId(id);
+            Produit produit = produitService
+                    .trouverProduitParId(id)
+                    .orElse(null);
 
-            if (produit.isEmpty()) {
+            if (produit == null) {
                 response.sendError(
                     HttpServletResponse.SC_NOT_FOUND,
                     "Produit introuvable."
@@ -35,23 +39,21 @@ public class CommandeServlet extends HttpServlet {
                 return;
             }
 
-            request.setAttribute("produit", produit.get());
+            request.setAttribute("produit", produit);
 
             request.getRequestDispatcher(
                 "/WEB-INF/views/commande.jsp"
             ).forward(request, response);
 
-        } catch (NumberFormatException e) {
-
+        } catch (IllegalArgumentException e) {
             response.sendError(
                 HttpServletResponse.SC_BAD_REQUEST,
-                "Identifiant invalide."
+                "Identifiant du produit invalide."
             );
 
         } catch (SQLException e) {
-
             throw new ServletException(
-                "Impossible d'ouvrir le formulaire de commande.",
+                "Impossible de charger le produit.",
                 e
             );
         }
@@ -64,10 +66,9 @@ public class CommandeServlet extends HttpServlet {
 
         request.setCharacterEncoding("UTF-8");
 
-        String nom = request.getParameter("nom");
-        String email = request.getParameter("email");
-
         try {
+            String nom = request.getParameter("nom");
+            String email = request.getParameter("email");
 
             int produitId = Integer.parseInt(
                 request.getParameter("produitId")
@@ -77,30 +78,7 @@ public class CommandeServlet extends HttpServlet {
                 request.getParameter("quantite")
             );
 
-            // Validation du nom et de l'e-mail
-            if (nom == null || nom.isBlank()
-                    || email == null
-                    || !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
-
-                request.setAttribute(
-                    "erreur",
-                    "Veuillez saisir un nom et une adresse e-mail valide."
-                );
-
-                request.setAttribute(
-                    "produit",
-                    produitDAO.trouverParId(produitId).orElse(null)
-                );
-
-                request.getRequestDispatcher(
-                    "/WEB-INF/views/commande.jsp"
-                ).forward(request, response);
-
-                return;
-            }
-
-            // Enregistrement de la commande
-            int commandeId = commandeDAO.enregistrer(
+            int commandeId = commandeService.enregistrerCommande(
                 nom,
                 email,
                 produitId,
@@ -108,45 +86,23 @@ public class CommandeServlet extends HttpServlet {
             );
 
             request.setAttribute("commandeId", commandeId);
-            request.setAttribute("nomClient", nom.trim());
 
             request.getRequestDispatcher(
                 "/WEB-INF/views/confirmation.jsp"
             ).forward(request, response);
 
-        } catch (NumberFormatException e) {
-
-            response.sendError(
-                HttpServletResponse.SC_BAD_REQUEST,
-                "Identifiant ou quantité invalide."
-            );
-
-        } catch (IllegalArgumentException | SQLException e) {
-
+        } catch (IllegalArgumentException e) {
             request.setAttribute("erreur", e.getMessage());
 
-            try {
+            request.getRequestDispatcher(
+                "/WEB-INF/views/catalogue.jsp"
+            ).forward(request, response);
 
-                int produitId = Integer.parseInt(
-                    request.getParameter("produitId")
-                );
-
-                request.setAttribute(
-                    "produit",
-                    produitDAO.trouverParId(produitId).orElse(null)
-                );
-
-                request.getRequestDispatcher(
-                    "/WEB-INF/views/commande.jsp"
-                ).forward(request, response);
-
-            } catch (SQLException | NumberFormatException nested) {
-
-                throw new ServletException(
-                    "Impossible de traiter la commande.",
-                    nested
-                );
-            }
+        } catch (SQLException e) {
+            throw new ServletException(
+                "Impossible d'enregistrer la commande.",
+                e
+            );
         }
     }
 }

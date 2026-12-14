@@ -50,6 +50,14 @@
             <version>9.4.0</version>
         </dependency>
 
+
+        <!-- Gson : conversion des objets Java en JSON -->
+        <dependency>
+            <groupId>com.google.code.gson</groupId>
+            <artifactId>gson</artifactId>
+            <version>2.11.0</version>
+        </dependency>
+
     </dependencies>
 
     <build>
