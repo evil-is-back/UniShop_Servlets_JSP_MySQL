@@ -1,0 +1,6 @@
+﻿target/
+.idea/
+*.iml
+.DS_Store
+sprint_react.pdf
+src/main/resources/db.properties
